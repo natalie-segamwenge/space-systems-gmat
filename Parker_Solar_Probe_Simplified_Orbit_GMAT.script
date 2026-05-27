@@ -1,0 +1,184 @@
+%GMAT SCRIPT FOR PARKER SOLAR PROBE
+%General Mission Analysis Tool(GMAT) Script
+%Created: 2025-10-27 21:02:01
+
+
+%----------------------------------------
+%---------- Spacecraft
+%----------------------------------------
+
+%Define spacecraft initial orbital state and physical properties
+Create Spacecraft Parker_Solar_Probe; 
+GMAT Parker_Solar_Probe.DateFormat = UTCGregorian;
+GMAT Parker_Solar_Probe.Epoch = '01 Jan 2019 00:00:00.000';
+
+%Defining Orbit in Sun-centred frame (MJ2000Eq)
+GMAT Parker_Solar_Probe.CoordinateSystem = SunMJ2000Eq;
+GMAT Parker_Solar_Probe.DisplayStateType = Keplerian; %Using Keplerian elements for readability and easier tuning
+
+%Setting up initial orbit elements
+GMAT Parker_Solar_Probe.SMA = 149597871;
+GMAT Parker_Solar_Probe.ECC = 0.01670000000000009;
+GMAT Parker_Solar_Probe.INC = 3.40000000000006;
+GMAT Parker_Solar_Probe.RAAN = 0;
+GMAT Parker_Solar_Probe.AOP = 0;
+GMAT Parker_Solar_Probe.TA = 0;
+
+%Physical and Drag properties
+GMAT Parker_Solar_Probe.DryMass = 850;
+GMAT Parker_Solar_Probe.Cd = 2.2;
+GMAT Parker_Solar_Probe.Cr = 1.8;
+GMAT Parker_Solar_Probe.DragArea = 15;
+GMAT Parker_Solar_Probe.SRPArea = 1;
+
+
+GMAT Parker_Solar_Probe.NAIFId = -10000001;
+GMAT Parker_Solar_Probe.NAIFIdReferenceFrame = -9000001;
+
+%Setting up Visual Settings 
+GMAT Parker_Solar_Probe.OrbitColor = [252 99 233];
+GMAT Parker_Solar_Probe.TargetColor = Teal;
+
+%Covariance and uncertainties
+GMAT Parker_Solar_Probe.OrbitErrorCovariance = [ 1e+070 0 0 0 0 0 ; 0 1e+070 0 0 0 0 ; 0 0 1e+070 0 0 0 ; 0 0 0 1e+070 0 0 ; 0 0 0 0 1e+070 0 ; 0 0 0 0 0 1e+070 ];
+GMAT Parker_Solar_Probe.CdSigma = 1e+070;
+GMAT Parker_Solar_Probe.CrSigma = 1e+070;
+
+GMAT Parker_Solar_Probe.Id = 'SatId';
+GMAT Parker_Solar_Probe.Attitude = CoordinateSystemFixed;
+GMAT Parker_Solar_Probe.SPADSRPScaleFactor = 1;
+GMAT Parker_Solar_Probe.ModelFile = 'aura.3ds';
+GMAT Parker_Solar_Probe.ModelOffsetX = 0;
+GMAT Parker_Solar_Probe.ModelOffsetY = 0;
+GMAT Parker_Solar_Probe.ModelOffsetZ = 0;
+GMAT Parker_Solar_Probe.ModelRotationX = 0;
+GMAT Parker_Solar_Probe.ModelRotationY = 0;
+GMAT Parker_Solar_Probe.ModelRotationZ = 0;
+GMAT Parker_Solar_Probe.ModelScale = 1;
+GMAT Parker_Solar_Probe.AttitudeDisplayStateType = 'Quaternion';
+GMAT Parker_Solar_Probe.AttitudeRateDisplayStateType = 'AngularVelocity';
+GMAT Parker_Solar_Probe.AttitudeCoordinateSystem = SunMJ2000Eq;
+GMAT Parker_Solar_Probe.EulerAngleSequence = '321';
+
+%----------------------------------------
+%---------- ForceModels
+%----------------------------------------
+
+%Force model used by the propagator
+Create ForceModel SunProp_ForceModel;
+GMAT SunProp_ForceModel.CentralBody = Sun;
+GMAT SunProp_ForceModel.PointMasses = {Earth, Sun, Venus}; % Only relevant point masses included to keep propagation efficient
+
+%Turn off drag/SRP/GR, no atmosphere in deep space, SRP excluded for simplicity, GR disabled to reduce computation cost.
+GMAT SunProp_ForceModel.Drag = None;
+GMAT SunProp_ForceModel.SRP = Off;
+GMAT SunProp_ForceModel.RelativisticCorrection = Off;
+
+GMAT SunProp_ForceModel.ErrorControl = RSSStep;
+
+%----------------------------------------
+%---------- Propagators
+%----------------------------------------
+%Propagator Setup
+Create Propagator SunProp;
+GMAT SunProp.FM = SunProp_ForceModel;
+GMAT SunProp.Type = RungeKutta89; %Chosen for high accuracy in long Sun-centred arcs
+GMAT SunProp.InitialStepSize = 60;
+GMAT SunProp.Accuracy = 9.999999999999999e-012;
+GMAT SunProp.MinStep = 0.001;
+GMAT SunProp.MaxStep = 2700;
+GMAT SunProp.MaxStepAttempts = 50;
+GMAT SunProp.StopIfAccuracyIsViolated = true;
+
+%----------------------------------------
+%---------- Burns
+%----------------------------------------
+%Impulsive Maneuvers
+
+%Burn 1 for Hohmann-style trajectory change
+Create ImpulsiveBurn Burn1_Hohmann;
+GMAT Burn1_Hohmann.CoordinateSystem = SunMJ2000Eq;
+GMAT Burn1_Hohmann.Element1 = 20;
+GMAT Burn1_Hohmann.Element2 = 0;
+GMAT Burn1_Hohmann.Element3 = 0;
+GMAT Burn1_Hohmann.DecrementMass = false;
+GMAT Burn1_Hohmann.Isp = 300;
+GMAT Burn1_Hohmann.GravitationalAccel = 9.810000000000001;
+
+%Burn 2 approximates Venus flybys that lower perihrlion
+Create ImpulsiveBurn Burn2_VenusApprox;
+GMAT Burn2_VenusApprox.CoordinateSystem = SunMJ2000Eq;
+GMAT Burn2_VenusApprox.Element1 = -5;
+GMAT Burn2_VenusApprox.Element2 = 0;
+GMAT Burn2_VenusApprox.Element3 = 0;
+GMAT Burn2_VenusApprox.DecrementMass = false;
+GMAT Burn2_VenusApprox.Isp = 300;
+GMAT Burn2_VenusApprox.GravitationalAccel = 9.810000000000001;
+
+%----------------------------------------
+%---------- Coordinate Systems
+%----------------------------------------
+%Defining the custom Sun-centered coordinate frame
+Create CoordinateSystem SunMJ2000Eq;
+GMAT SunMJ2000Eq.Origin = Sun;
+GMAT SunMJ2000Eq.Axes = MJ2000Eq;
+
+%----------------------------------------
+%---------- Subscribers
+%----------------------------------------
+%Plots and Visualisation
+Create OrbitView ParkerOrbitView;
+GMAT ParkerOrbitView.SolverIterations = Current;
+GMAT ParkerOrbitView.UpperLeft = [ 0.001473477406679764 0 ];
+GMAT ParkerOrbitView.Size = [ 0.5 0.4504579517069109 ];
+GMAT ParkerOrbitView.RelativeZOrder = 118;
+GMAT ParkerOrbitView.Maximized = true;
+GMAT ParkerOrbitView.Add = {Parker_Solar_Probe, Earth, Venus, Sun};
+GMAT ParkerOrbitView.CoordinateSystem = SunMJ2000Eq;
+GMAT ParkerOrbitView.DrawObject = [ true true true true ];
+GMAT ParkerOrbitView.DataCollectFrequency = 1;
+GMAT ParkerOrbitView.UpdatePlotFrequency = 50;
+GMAT ParkerOrbitView.NumPointsToRedraw = 0;
+GMAT ParkerOrbitView.ShowPlot = true;
+GMAT ParkerOrbitView.MaxPlotPoints = 20000;
+GMAT ParkerOrbitView.ShowLabels = true;
+GMAT ParkerOrbitView.ViewPointReference = Earth;
+GMAT ParkerOrbitView.ViewPointVector = [ 30000 0 0 ];
+GMAT ParkerOrbitView.ViewDirection = Earth;
+GMAT ParkerOrbitView.ViewScaleFactor = 1;
+GMAT ParkerOrbitView.ViewUpCoordinateSystem = EarthMJ2000Eq;
+GMAT ParkerOrbitView.ViewUpAxis = Z;
+GMAT ParkerOrbitView.EclipticPlane = Off;
+GMAT ParkerOrbitView.XYPlane = On;
+GMAT ParkerOrbitView.WireFrame = Off;
+GMAT ParkerOrbitView.Axes = On;
+GMAT ParkerOrbitView.Grid = Off;
+GMAT ParkerOrbitView.SunLine = Off;
+GMAT ParkerOrbitView.UseInitialView = On;
+GMAT ParkerOrbitView.StarCount = 7000;
+GMAT ParkerOrbitView.EnableStars = On;
+GMAT ParkerOrbitView.EnableConstellations = On;
+
+
+
+%----------------------------------------
+%---------- Mission Sequence
+%----------------------------------------
+
+BeginMissionSequence;
+
+%Initial propagation for 100 days (not real values)
+%Propagation intervals chosen for clarity over realism
+Propagate 'PropagateInitial' SunProp(Parker_Solar_Probe) {Parker_Solar_Probe.ElapsedDays = 100};
+
+%Perform Hohmann-style burn 1
+Maneuver 'Burn1_Hohmann' Burn1_Hohmann(Parker_Solar_Probe);
+
+%Propagate to next perihelion (200 days)
+Propagate 'PropagateToPerihelion' SunProp(Parker_Solar_Probe) {Parker_Solar_Probe.ElapsedDays = 200};
+
+%Perfrom Venus-approx burn 2
+Maneuver 'Burn2_VenusApprox' Burn2_VenusApprox(Parker_Solar_Probe);
+
+%Propagate out to Venus flyby (300 days)
+Propagate 'PropagateVenusFlyby' SunProp(Parker_Solar_Probe) {Parker_Solar_Probe.ElapsedDays = 300};
